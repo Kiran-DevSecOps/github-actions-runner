@@ -1,80 +1,69 @@
+---
 - name: Runner Setup
   hosts: all
-  become: yes
-  tasks:
-  - name: Install python requests
-    ansible.builtin.shell: pip3.13 install requests
+  become: true
 
-  - name: Runner container
-    community.docker.docker_container:
-      name: "{{ item }}"
-      image: kiranpanchavati/github-runner:devsecops
-      state: started
-      recreate: true
-      pull: always
-      restart_policy: always
-      volumes:
-        - /var/run/docker.sock:/var/run/docker.sock
-      env:
-        NAME: "{{ item }}"
-        TOKEN: "{{ TOKEN }}"
-        ORG: "https://github.com/Kiran-DevSecOps"
-    loop:
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+    runner_image: kiranpanchavati/github-runner:devsecops
+    github_org: https://github.com/Kiran-DevSecOps
+    runners:
       - runner1
       - runner2
       - runner3
-    register: out
-    ignore_errors: yes
 
-  - name: Run from Scratch
-    when: out.failed is defined
-    block:
-      - name: Set Prompt
-        ansible.builtin.shell: set-prompt -skip-apply github-runner
+  vars_prompt:
+    - name: TOKEN
+      prompt: Enter GitHub organization registration token
+      private: true
 
-#       - name: Load common lvm
-#         ansible.builtin.import_role:
-#           name: common
-#           tasks_from: lvm
+  tasks:
+    - name: Install Python requests
+      ansible.builtin.dnf:
+        name: python3-requests
+        state: present
 
-      - name: Download Docker repo
-        ansible.builtin.get_url:
-          url: https://download.docker.com/linux/rhel/docker-ce.repo
-          dest: /etc/yum.repos.d/docker.repo
+    - name: Download Docker repository
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/rhel/docker-ce.repo
+        dest: /etc/yum.repos.d/docker.repo
+        mode: "0644"
 
-      - name: Install Docker
-        ansible.builtin.dnf:
-          name: docker-ce
-          state: installed
+    - name: Install Docker
+      ansible.builtin.dnf:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+        state: present
 
-      - name: Start Docker
-        ansible.builtin.systemd_service:
-          name: docker
-          state: restarted
-          enabled: yes
-          daemon-reload: yes
+    - name: Start and enable Docker
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+        daemon_reload: true
 
-      - name: Add github runner user
-        ansible.builtin.user:
-          name: github-runner
-          home: /github-runner
-          groups: docker
+    - name: Add GitHub runner user
+      ansible.builtin.user:
+        name: github-runner
+        home: /github-runner
+        groups: docker
+        append: true
 
-      - name: Runner container
-        community.docker.docker_container:
-          name: "{{ item }}"
-          image: kiranpanchavati/github-runner:devsecops
-          state: started
-          recreate: true
-          pull: always
-          restart_policy: always
-          volumes:
-            - /var/run/docker.sock:/var/run/docker.sock
-          env:
-            NAME: "{{ item }}"
-            TOKEN: "{{ TOKEN }}"
-            ORG: "https://github.com/Kiran-DevSecOps"
-        loop:
-          - runner1
-          - runner2
-          - runner3
+    - name: Create GitHub runner containers
+      community.docker.docker_container:
+        name: "{{ item }}"
+        image: "{{ runner_image }}"
+        state: started
+        recreate: true
+        pull: always
+        restart_policy: always
+        volumes:
+          - /var/run/docker.sock:/var/run/docker.sock
+        env:
+          NAME: "{{ item }}"
+          TOKEN: "{{ TOKEN }}"
+          ORG: "{{ github_org }}"
+      loop: "{{ runners }}"
+      no_log: true
