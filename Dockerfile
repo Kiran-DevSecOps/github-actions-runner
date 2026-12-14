@@ -13,7 +13,8 @@ RUN               curl https://raw.githubusercontent.com/helm/helm/main/scripts/
 # ARGOCD
 RUN               curl -sSL -o /bin/argocd https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64 && chmod +x /bin/argocd
 # TRIVY
-RUN               dnf install https://github.com/aquasecurity/trivy/releases/download/v0.65.0/trivy_0.65.0_Linux-64bit.rpm -y
+COPY --from=aquasec/trivy:0.74.0 /usr/local/bin/trivy /usr/local/bin/trivy
+RUN trivy --version
 RUN               useradd github
 USER              github
 WORKDIR           /home/github
