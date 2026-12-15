@@ -13,12 +13,28 @@ RUN               curl https://raw.githubusercontent.com/helm/helm/main/scripts/
 # ARGOCD
 RUN               curl -sSL -o /bin/argocd https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64 && chmod +x /bin/argocd
 # TRIVY
+# TRIVY
 COPY --from=aquasec/trivy:0.74.0 /usr/local/bin/trivy /usr/local/bin/trivy
 RUN trivy --version
+
 RUN               useradd github
 USER              github
 WORKDIR           /home/github
-RUN               curl -o actions-runner-linux-x64-2.338.2.tar.gz -L https://github.com/actions/runner/releases/download/v2.330.0/actions-runner-linux-x64-2.330.0.tar.gz && tar xzf ./actions-runner-linux-x64-2.338.2.tar.gz && rm -f actions-runner-linux-x64-2.338.2.tar.gz
-RUN               curl -L -o sonar-scanner-cli-7.1.0.4889-linux-x64.zip "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-7.1.0.4889-linux-x64.zip?_gl=1*1aqu2g8*_gcl_au*MTgxMzM0NDY3NC4xNzU0MDA5MTU1*_ga*MTM4MTA5NDI5Ni4xNzU0MDA5MTU1*_ga_9JZ0GZ5TC6*czE3NTQwMDkxNTQkbzEkZzEkdDE3NTQwMDk4NzAkajU5JGwwJGgw" && unzip sonar-scanner-cli-7.1.0.4889-linux-x64.zip && rm -f sonar-scanner-cli-7.1.0.4889-linux-x64.zip
+
+# GITHUB ACTIONS RUNNER
+ARG RUNNER_VERSION=2.338.2
+
+RUN curl -fL -o actions-runner.tar.gz \
+    https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz && \
+    tar xzf actions-runner.tar.gz && \
+    rm -f actions-runner.tar.gz && \
+    ./bin/Runner.Listener --version
+
+# SONAR SCANNER
+RUN curl -fL -o sonar-scanner.zip \
+    https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-7.1.0.4889-linux-x64.zip && \
+    unzip sonar-scanner.zip && \
+    rm -f sonar-scanner.zip
+
 COPY              run.sh /
 ENTRYPOINT        ["bash", "/run.sh"]
