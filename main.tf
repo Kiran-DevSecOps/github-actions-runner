@@ -12,6 +12,12 @@ resource "aws_instance" "instances" {
   vpc_security_group_ids = var.vpc_security_group_ids
   iam_instance_profile = "workstation-role"
 
+  root_block_device {
+    volume_size           = 200
+    volume_type           = "gp3"
+    delete_on_termination = true
+  }
+
   tags = {
     Name = "github-runner"
   }
@@ -31,7 +37,7 @@ resource "null_resource" "ansible" {
     inline = [
       "sudo dnf install python3.13-pip -y",
       "sudo pip3.11 install ansible",
-      "ansible-pull -i localhost, -U https://github.com/kiranpanchavati9/github-actions-runner.git runner.yml -e TOKEN=${var.TOKEN}"
+      "ansible-pull -i localhost, -U https://github.com/Kiran-DevSecOps/github-actions-runner.git runner.yml -e TOKEN=${var.TOKEN}"
     ]
 
   }
