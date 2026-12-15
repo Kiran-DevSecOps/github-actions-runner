@@ -51,10 +51,17 @@
         groups: docker
         append: true
 
+    - name: Get Docker socket group ID
+      ansible.builtin.stat:
+        path: /var/run/docker.sock
+      register: docker_socket
+
     - name: Create GitHub runner containers
       community.docker.docker_container:
         name: "{{ item }}"
         image: "{{ runner_image }}"
+        groups:
+          - "{{ docker_socket.stat.gid | string }}"
         state: started
         recreate: true
         pull: always
