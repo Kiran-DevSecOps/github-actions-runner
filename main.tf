@@ -28,6 +28,7 @@ resource "null_resource" "ansible" {
   triggers = {
     instance_id = aws_instance.instances.id
   }
+
   provisioner "remote-exec" {
     connection {
       type     = "ssh"
@@ -37,18 +38,16 @@ resource "null_resource" "ansible" {
     }
 
     inline = [
-      "sudo dnf install cloud-utils-growpart lvm2 python3.11-pip -y",
+      "sudo bash -c 'printf \"fastestmirror=True\\nmax_parallel_downloads=10\\nminrate=100k\\ntimeout=30\\n\" >> /etc/dnf/dnf.conf'",
+      "sudo dnf install --disablerepo=epel -y cloud-utils-growpart lvm2 python3.11-pip",
       "sudo growpart /dev/nvme0n1 4 || [ $? -eq 1 ]",
       "sudo pvresize /dev/nvme0n1p4",
       "if [ $(sudo blockdev --getsize64 /dev/RootVG/varVol) -lt 161061273600 ]; then sudo lvextend -r -L 150G /dev/RootVG/varVol; fi",
       "df -h /var",
-      "sudo dnf install python3.13-pip -y",
       "sudo pip3.11 install ansible",
       "ansible-pull -i localhost, -U https://github.com/Kiran-DevSecOps/github-actions-runner.git runner.yml -e TOKEN=${var.TOKEN}"
     ]
-
   }
-
 }
 
 variable "TOKEN" {}
